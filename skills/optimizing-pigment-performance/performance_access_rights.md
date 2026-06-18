@@ -90,6 +90,36 @@ Applying AR selectively to "save performance" does not significantly improve per
 'Customer Total' = 'Transaction Amount'[BY: 'Transaction'.'Customer'][AR: 'Customer AR']
 ```
 
+### Use BLANK, Not FALSE, as the Write Flag
+
+`ACCESSRIGHTS(TRUE, FALSE)` densifies — every non-writable cell stores an explicit FALSE value, forcing Pigment to hold a dense matrix. Use `ACCESSRIGHTS(TRUE, BLANK)` instead so non-writable cells remain BLANK and the metric stays sparse:
+
+```pigment
+// Anti-pattern: FALSE densifies the write-flag dimension
+'AR Lock Version' = ACCESSRIGHTS(TRUE, FALSE)
+
+// Correct: BLANK preserves sparsity
+'AR Lock Version' = ACCESSRIGHTS(TRUE, BLANK)
+```
+
+### Model Version/Period Locks by Role, Not by User
+
+Locks that apply equally to all users of a role (version freeze, period lock, data-freeze rules) should be built on the **Role** dimension rather than User. A per-User matrix is larger, slower to compute, and harder to audit. Map roles to users at the Apply-rule level via `'Users roles'`, not inside the AR formula:
+
+```pigment
+// Anti-pattern: per-User matrix — large and redundant when all users of a role share the same lock
+'AR Lock Période' =
+  IFDEFINED('Users roles',
+    IF('Type Periode'."Réalisé", ACCESSRIGHTS(TRUE, BLANK), ACCESSRIGHTS(TRUE, TRUE))
+  )
+// dimensioned User × Version → expensive
+
+// Correct: build on Role — smaller, faster, auditable
+'AR Lock Période' =
+  IF('Type Periode'."Réalisé", ACCESSRIGHTS(TRUE, BLANK), ACCESSRIGHTS(TRUE, TRUE))
+// dimensioned Role × Version; map to users via 'Users roles' in the Apply rule
+```
+
 ---
 
 ## AR and Consolidation
@@ -105,6 +135,8 @@ Access rights are applied **after** consolidation, not before. Consolidation per
 3. **Apply AR once** at the end of the computation chain, not at every step.
 4. **Scope before AR** -- filter and aggregate before applying AR.
 5. **Keep AR rules simple** -- prefer user-only rules when possible. For AR rule design, see `skill:securing-pigment-applications`.
+6. **Use `ACCESSRIGHTS(TRUE, BLANK)`, never `ACCESSRIGHTS(TRUE, FALSE)`** -- FALSE densifies; BLANK preserves sparsity.
+7. **Model version/period locks by Role, not by User** -- locks that are identical for all users of a role should be built on the Role dimension and mapped via `'Users roles'` at the Apply-rule level.
 
 ---
 

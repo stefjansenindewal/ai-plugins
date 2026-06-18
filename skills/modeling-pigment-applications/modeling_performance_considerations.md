@@ -46,6 +46,22 @@ Here, `IsValidCombination` is TRUE only for valid product-region pairs. The form
 - Use filters to reduce data volume
 - Consider view truncation limits
 
+## Diagnosing Bottlenecks: Anti-Patterns vs. Observed Slowness
+
+Formula anti-patterns (ISBLANK, ADD, PREVIOUS) create **densification or cardinality risk** but are **not necessarily the root cause of observed slowness**. Before attributing a performance problem to a formula pattern:
+
+1. Identify which metrics are actually slow (high avg execution time, flagged as bottlenecks).
+2. Check whether *those* slow metrics contain the anti-pattern.
+3. If there is **no overlap**, the pattern is a **latent risk** to clean up separately — not the cause of current slowness.
+
+**The actual root cause of Pigment calculation bottlenecks** is almost always: large real stored cell count (actual sparse size, not theoretical max) combined with high downstream dependency count that cascades recalculations. The fix is filtering earlier in the formula with an `IF` condition to reduce scope before it fans out.
+
+**Framing in audits / recommendations:**
+- Anti-pattern metrics overlap with slow metrics → "root cause / contributing factor"
+- No overlap → "latent densification risk — preventive cleanup, not current cause"
+
+For comprehensive performance diagnosis and profiling workflow, see `skill:optimizing-pigment-performance`.
+
 ## See Also
 
 - `skill:optimizing-pigment-performance`
